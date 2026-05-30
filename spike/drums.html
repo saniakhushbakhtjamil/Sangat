@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1" />
+<title>Sangat — drums spike</title>
+<!--
+  THROWAWAY SPIKE. Not the real app (that's in /public).
+  Purpose: test the riskiest assumption — does jamming over a click-locked bed FEEL like a band?
+  Synthesized drums (no assets, runs offline). The real Sangat build swaps to sampled drums.
+  Open by double-click. Click PLAY (browser needs a gesture to start audio), pick a groove, play guitar over it.
+  Keys: SPACE = play/stop · 1-4 = grooves.
+-->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+<style>
+  :root{
+    --bg:#140f1e; --panel:#1d1630; --panel2:#251b3d; --ink:#efe9ff; --muted:#9b8bc4;
+    --accent:#b06cff; --accent2:#ff5db1; --line:#352a52; --good:#6cff9e;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%}
+  body{
+    background:radial-gradient(120% 100% at 50% -10%, #241a3c 0%, var(--bg) 55%);
+    color:var(--ink); font-family:"SF Mono",ui-monospace,Menlo,Consolas,monospace;
+    display:flex; align-items:center; justify-content:center; min-height:100%; padding:24px;
+  }
+  .unit{
+    width:min(640px,100%); background:linear-gradient(180deg,var(--panel2),var(--panel));
+    border:1px solid var(--line); border-radius:22px; padding:22px 22px 26px;
+    box-shadow:0 30px 80px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.04);
+  }
+  .top{display:flex; align-items:center; justify-content:space-between; gap:14px; margin-bottom:18px}
+  .brand{display:flex; align-items:baseline; gap:10px}
+  .brand h1{font-size:22px; letter-spacing:.32em; margin:0; font-weight:600}
+  .brand .ur{color:var(--accent); font-size:13px; letter-spacing:.1em}
+  .tag{font-size:10px; color:var(--muted); letter-spacing:.18em; border:1px solid var(--line); padding:3px 8px; border-radius:999px}
+  .display{
+    display:flex; align-items:center; gap:18px; background:#0d0a16; border:1px solid var(--line);
+    border-radius:14px; padding:14px 18px; margin-bottom:20px;
+  }
+  .bpm{font-size:46px; font-weight:700; letter-spacing:.04em; color:var(--accent); line-height:1;
+       text-shadow:0 0 18px rgba(176,108,255,.45); font-variant-numeric:tabular-nums}
+  .bpm small{font-size:13px; color:var(--muted); letter-spacing:.2em; margin-left:8px}
+  .bars{display:flex; gap:6px; margin-left:auto}
+  .bars .dot{width:9px;height:9px;border-radius:50%;background:#2a2142;transition:.05s}
+  .bars .dot.on{background:var(--accent);box-shadow:0 0 10px var(--accent)}
+  .steps{display:grid; grid-template-columns:repeat(16,1fr); gap:5px; margin-bottom:22px}
+  .steps .s{height:10px;border-radius:3px;background:#241c3b}
+  .steps .s.beat{background:#2f2550}
+  .steps .s.cur{background:var(--accent2); box-shadow:0 0 10px var(--accent2)}
+  .label{font-size:11px;color:var(--muted);letter-spacing:.22em;margin:0 0 10px}
+  .pads{display:grid; grid-template-columns:repeat(4,1fr); gap:12px; margin-bottom:22px}
+  .pad{
+    appearance:none; cursor:pointer; border:1px solid var(--line); color:var(--ink);
+    background:linear-gradient(180deg,#2a2042,#201834); border-radius:14px; padding:20px 10px 16px;
+    font-family:inherit; font-size:13px; letter-spacing:.12em; text-align:center; position:relative;
+    transition:transform .06s, box-shadow .12s, border-color .12s;
+  }
+  .pad:active{transform:translateY(2px)}
+  .pad .n{display:block; font-size:10px; color:var(--muted); margin-bottom:8px}
+  .pad.active{border-color:var(--accent); box-shadow:0 0 0 1px var(--accent), 0 0 22px rgba(176,108,255,.35);
+              background:linear-gradient(180deg,#3a2b5e,#2a1f48)}
+  .pad.queued{border-color:var(--accent2); animation:pulse .5s ease-in-out infinite alternate}
+  @keyframes pulse{from{box-shadow:0 0 0 1px var(--accent2)}to{box-shadow:0 0 18px rgba(255,93,177,.5)}}
+  .row{display:flex; align-items:center; gap:18px; flex-wrap:wrap}
+  .play{
+    appearance:none;cursor:pointer;border:none;border-radius:14px;padding:16px 30px;font-family:inherit;
+    font-size:15px;letter-spacing:.18em;font-weight:600;color:#160c22;
+    background:linear-gradient(180deg,#c98bff,var(--accent));box-shadow:0 8px 22px rgba(176,108,255,.4)
+  }
+  .play.on{background:linear-gradient(180deg,#ff85c4,var(--accent2));box-shadow:0 8px 22px rgba(255,93,177,.4)}
+  .knob{flex:1;min-width:160px}
+  .knob label{display:flex;justify-content:space-between;font-size:11px;color:var(--muted);letter-spacing:.14em;margin-bottom:8px}
+  .knob label b{color:var(--ink);font-weight:600}
+  input[type=range]{width:100%;-webkit-appearance:none;height:6px;border-radius:3px;
+    background:linear-gradient(90deg,var(--accent),#3a2b5e);outline:none}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:20px;height:20px;border-radius:50%;
+    background:var(--ink);box-shadow:0 0 0 3px var(--panel),0 0 12px var(--accent);cursor:pointer}
+  .hint{margin-top:18px;font-size:10px;color:var(--muted);letter-spacing:.1em;text-align:center;line-height:1.6}
+  .hint b{color:var(--accent)}
+</style>
+</head>
+<body>
+  <div class="unit">
+    <div class="top">
+      <div class="brand"><h1>SANGAT</h1><span class="ur">سنگت</span></div>
+      <span class="tag">DRUMS SPIKE · synth · throwaway</span>
+    </div>
+
+    <div class="display">
+      <div><span class="bpm" id="bpm">92</span><small>BPM</small></div>
+      <div class="bars" id="bars"></div>
+    </div>
+
+    <div class="steps" id="steps"></div>
+
+    <p class="label">GROOVE — tap to launch (locks to the next bar)</p>
+    <div class="pads" id="pads"></div>
+
+    <div class="row">
+      <button class="play" id="play">▶ PLAY</button>
+      <div class="knob">
+        <label>TEMPO <b><span id="tval">92</span></b></label>
+        <input type="range" id="tempo" min="60" max="140" value="92" />
+      </div>
+      <div class="knob">
+        <label>SWING <b><span id="sval">0%</span></b></label>
+        <input type="range" id="swing" min="0" max="60" value="0" />
+      </div>
+    </div>
+
+    <p class="hint">Plug in your <b>THR5A</b> and play over it. &nbsp;·&nbsp; <b>SPACE</b> = play/stop &nbsp;·&nbsp; <b>1–4</b> = grooves</p>
+  </div>
+
+<script>
+(() => {
+  const GROOVES = {
+    FOUR: { name:"four-floor",
+      kick: [1,0,0,0, 1,0,0,0, 1,0,0,0, 1,0,0,0],
+      snare:[0,0,0,0, 1,0,0,0, 0,0,0,0, 1,0,0,0],
+      hat:  [0,0,1,0, 0,0,1,0, 0,0,1,0, 0,0,1,0] },
+    ROCK: { name:"backbeat",
+      kick: [1,0,0,0, 0,0,1,0, 1,0,0,0, 0,0,0,0],
+      snare:[0,0,0,0, 1,0,0,0, 0,0,0,0, 1,0,0,0],
+      hat:  [1,0,1,0, 1,0,1,0, 1,0,1,0, 1,0,1,0] },
+    BREAK:{ name:"breakbeat",
+      kick: [1,0,0,0, 0,0,1,0, 0,0,1,0, 0,0,0,0],
+      snare:[0,0,0,0, 1,0,0,1, 0,0,0,0, 1,0,1,0],
+      hat:  [1,1,1,1, 1,1,1,1, 1,1,1,1, 1,1,1,1] },
+    HALF: { name:"halftime",
+      kick: [1,0,0,0, 0,0,0,0, 0,0,1,0, 0,0,0,0],
+      snare:[0,0,0,0, 0,0,0,0, 1,0,0,0, 0,0,0,0],
+      hat:  [0,0,1,0, 0,0,1,0, 0,0,1,0, 0,0,1,0] },
+  };
+  const ORDER = ["FOUR","ROCK","BREAK","HALF"];
+
+  const master = new Tone.Gain(0.92).connect(new Tone.Limiter(-1).toDestination());
+  const kick = new Tone.MembraneSynth({pitchDecay:0.045, octaves:5, oscillator:{type:"sine"},
+    envelope:{attack:0.001, decay:0.42, sustain:0, release:0.12}}).connect(master);
+  const snare = new Tone.NoiseSynth({noise:{type:"white"},
+    envelope:{attack:0.001, decay:0.18, sustain:0}}).connect(new Tone.Filter(1400,"highpass").connect(master));
+  snare.volume.value = -5;
+  const hat = new Tone.NoiseSynth({noise:{type:"white"},
+    envelope:{attack:0.001, decay:0.035, sustain:0}}).connect(new Tone.Filter(8000,"highpass").connect(master));
+  hat.volume.value = -16;
+
+  let active = "FOUR";
+  let pending = null;
+  let seqStarted = false;
+  let playing = false;
+
+  Tone.Transport.bpm.value = 92;
+
+  const seq = new Tone.Sequence((time, step) => {
+    if (step === 0 && pending) { active = pending; pending = null; Tone.Draw.schedule(paintPads, time); }
+    const g = GROOVES[active];
+    if (g.kick[step])  kick.triggerAttackRelease("C1","8n",time);
+    if (g.snare[step]) snare.triggerAttackRelease("16n",time);
+    if (g.hat[step])   hat.triggerAttackRelease("16n",time);
+    Tone.Draw.schedule(() => paintStep(step), time);
+  }, [...Array(16).keys()], "16n");
+
+  const stepsEl = document.getElementById("steps");
+  const cells = [...Array(16)].map((_,i) => {
+    const d = document.createElement("div");
+    d.className = "s" + (i % 4 === 0 ? " beat" : "");
+    stepsEl.appendChild(d); return d;
+  });
+  const barsEl = document.getElementById("bars");
+  const barDots = [...Array(4)].map(() => {
+    const d = document.createElement("div"); d.className = "dot"; barsEl.appendChild(d); return d;
+  });
+  const padsEl = document.getElementById("pads");
+  const padEls = {};
+  ORDER.forEach((k,i) => {
+    const b = document.createElement("button");
+    b.className = "pad"; b.innerHTML = `<span class="n">${i+1}</span>${GROOVES[k].name}`;
+    b.onclick = () => selectGroove(k);
+    padsEl.appendChild(b); padEls[k] = b;
+  });
+
+  function paintStep(step){
+    cells.forEach((c,i) => c.classList.toggle("cur", i === step));
+    barDots.forEach((d,i) => d.classList.toggle("on", i === Math.floor(step/4)));
+  }
+  function paintPads(){
+    ORDER.forEach(k => {
+      padEls[k].classList.toggle("active", k === active && playing);
+      padEls[k].classList.toggle("queued", k === pending);
+    });
+  }
+
+  async function start(){
+    await Tone.start();
+    if (!seqStarted){ seq.start(0); seqStarted = true; }
+    Tone.Transport.start();
+    playing = true; setPlayBtn(); paintPads();
+  }
+  function stop(){
+    Tone.Transport.pause();
+    playing = false; setPlayBtn(); paintPads();
+    cells.forEach(c => c.classList.remove("cur"));
+    barDots.forEach(d => d.classList.remove("on"));
+  }
+  function selectGroove(k){
+    if (!playing){ active = k; pending = null; start(); paintPads(); return; }
+    if (k === active){ pending = null; paintPads(); return; }
+    pending = k; paintPads();
+  }
+  function setPlayBtn(){
+    const b = document.getElementById("play");
+    b.textContent = playing ? "■ STOP" : "▶ PLAY";
+    b.classList.toggle("on", playing);
+  }
+
+  document.getElementById("play").onclick = () => playing ? stop() : start();
+  const tempo = document.getElementById("tempo");
+  tempo.oninput = () => {
+    const v = +tempo.value;
+    Tone.Transport.bpm.rampTo(v, 0.05);
+    document.getElementById("bpm").textContent = v;
+    document.getElementById("tval").textContent = v;
+  };
+  const swing = document.getElementById("swing");
+  swing.oninput = () => {
+    const v = +swing.value;
+    Tone.Transport.swing = v/100;
+    Tone.Transport.swingSubdivision = "8n";
+    document.getElementById("sval").textContent = v + "%";
+  };
+
+  window.addEventListener("keydown", e => {
+    if (e.code === "Space"){ e.preventDefault(); playing ? stop() : start(); }
+    const n = parseInt(e.key,10);
+    if (n >= 1 && n <= 4) selectGroove(ORDER[n-1]);
+  });
+
+  paintPads();
+})();
+</script>
+</body>
+</html>

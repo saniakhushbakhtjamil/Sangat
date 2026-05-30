@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1" />
+  <title>Sangat</title>
+  <link rel="stylesheet" href="/css/theme.css" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+</head>
+<body>
+  <div class="unit">
+    <div class="top">
+      <div class="brand"><h1>SANGAT</h1><span class="ur">سنگت</span></div>
+      <span class="tag">DRUMS · synth · v0.1</span>
+    </div>
+
+    <div class="display">
+      <div><span class="bpm" id="bpm">92</span><small>BPM</small></div>
+      <div class="bars" id="bars"></div>
+    </div>
+
+    <div class="steps" id="steps"></div>
+
+    <p class="label">GROOVE — tap to launch (locks to the next bar)</p>
+    <div class="pads" id="pads"></div>
+
+    <div class="row">
+      <button class="play" id="play">▶ PLAY</button>
+      <div class="knob">
+        <label>TEMPO <b><span id="tval">92</span></b></label>
+        <input type="range" id="tempo" min="60" max="140" value="92" />
+      </div>
+      <div class="knob">
+        <label>SWING <b><span id="sval">0%</span></b></label>
+        <input type="range" id="swing" min="0" max="60" value="0" />
+      </div>
+    </div>
+
+    <p class="hint">Plug in your <b>THR5A</b> and play over it. &nbsp;·&nbsp; <b>SPACE</b> = play/stop &nbsp;·&nbsp; <b>1–4</b> = grooves</p>
+  </div>
+
+  <script type="module" src="/js/app.js"></script>
+</body>
+</html>

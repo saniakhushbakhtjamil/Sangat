@@ -1,0 +1,14 @@
+{
+  "name": "sangat",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Sangat — a dead-simple browser jam pad for live guitar (play over a tempo-synced bed through your THR5A).",
+  "type": "module",
+  "scripts": {
+    "dev": "node server.js",
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.19.2"
+  }
+}
